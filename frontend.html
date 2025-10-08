@@ -170,6 +170,7 @@
     <div class="header">
       <h1 class="title">Butler</h1>
       <div class="controls">
+        <button class="button" id="analytics-button">📈</button>
         <button class="button minimize-button">−</button>
         <button class="button close-button">×</button>
       </div>
@@ -193,15 +194,15 @@
   </div>
 
   <script>
-    // In a real Electron app, we would use ipcRenderer
-    // This is a simulation for demo purposes
-    const { ipcRenderer } = require('electron');
+    // In a real Electron app, we would use the preload script
+    // to expose ipcRenderer to the window object.
     
     const chatArea = document.getElementById('chat-area');
     const messageInput = document.getElementById('message-input');
     const sendButton = document.getElementById('send-button');
     const minimizeButton = document.querySelector('.minimize-button');
     const closeButton = document.querySelector('.close-button');
+    const analyticsButton = document.getElementById('analytics-button');
     
     // Add a message to the chat area
     function addMessage(message, isUser = false) {
@@ -319,13 +320,15 @@
     });
     
     minimizeButton.addEventListener('click', () => {
-      // In a real app: ipcRenderer.send('minimize-window');
-      console.log('Minimize window');
+      window.electron.send('minimize-window');
     });
     
     closeButton.addEventListener('click', () => {
-      // In a real app: ipcRenderer.send('close-window');
-      console.log('Close window');
+      window.electron.send('close-window');
+    });
+
+    analyticsButton.addEventListener('click', () => {
+      window.electron.send('open-analytics');
     });
     
     // Simulated ipc event listener
