@@ -170,6 +170,8 @@
     <div class="header">
       <h1 class="title">Butler</h1>
       <div class="controls">
+        <button class="button tasks-button" title="Show Tasks">T</button>
+        <button class="button clear-button" title="Clear Chat">C</button>
         <button class="button minimize-button">−</button>
         <button class="button close-button">×</button>
       </div>
@@ -193,8 +195,6 @@
   </div>
 
   <script>
-    // In a real Electron app, we would use ipcRenderer
-    // This is a simulation for demo purposes
     const { ipcRenderer } = require('electron');
     
     const chatArea = document.getElementById('chat-area');
@@ -202,6 +202,8 @@
     const sendButton = document.getElementById('send-button');
     const minimizeButton = document.querySelector('.minimize-button');
     const closeButton = document.querySelector('.close-button');
+    const clearButton = document.querySelector('.clear-button');
+    const tasksButton = document.querySelector('.tasks-button');
     
     // Add a message to the chat area
     function addMessage(message, isUser = false) {
@@ -260,53 +262,8 @@
       // Show typing indicator
       showTypingIndicator();
       
-      // In a real app, this would use ipcRenderer to communicate with the main process
-      setTimeout(() => {
-        // Remove typing indicator
-        removeTypingIndicator();
-        
-        // Simulate assistant response
-        let response;
-        
-        if (message.toLowerCase().includes('itinerary') || message.toLowerCase().includes('plan my day')) {
-          // Simulate itinerary response
-          response = {
-            type: 'itinerary',
-            content: `### Today's Itinerary
-
-#### Scheduled Appointments
-- 9:30 AM: Team standup meeting
-- 1:00 PM: Lunch with client
-- 3:30 PM: Product review
-
-#### Tasks for Today
-- [ ] (HIGH) Complete quarterly report
-- [ ] (MEDIUM) Review budget proposal
-- [ ] (MEDIUM) Send follow-up emails
-
-#### Butler's Recommendations
-- It would be an excellent day to review your quarterly goals, sir.
-- Consider taking a short walk between 2pm and 3pm for optimal productivity.`
-          };
-        } else if (message.toLowerCase().includes('schedule') || message.toLowerCase().includes('appointment')) {
-          response = {
-            type: 'scheduling',
-            content: `Very good, sir. I've added that to your calendar.`
-          };
-        } else if (message.toLowerCase().includes('task') || message.toLowerCase().includes('remind')) {
-          response = {
-            type: 'task',
-            content: `Certainly, sir. I've added that to your task list.`
-          };
-        } else {
-          response = {
-            type: 'text',
-            content: `I'll take care of that for you, sir. Is there anything else you require?`
-          };
-        }
-        
-        addMessage(response);
-      }, 1500);
+      // Send message to main process
+      ipcRenderer.send('assistant-message', message);
     }
     
     // Event listeners
@@ -319,21 +276,63 @@
     });
     
     minimizeButton.addEventListener('click', () => {
-      // In a real app: ipcRenderer.send('minimize-window');
-      console.log('Minimize window');
+      ipcRenderer.send('minimize-window');
     });
     
     closeButton.addEventListener('click', () => {
-      // In a real app: ipcRenderer.send('close-window');
-      console.log('Close window');
+      ipcRenderer.send('close-window');
+    });
+
+    clearButton.addEventListener('click', () => {
+      chatArea.innerHTML = '';
+      // Optional: Add a welcome message back
+      addMessage({type: 'text', content: 'Chat cleared. How may I assist you?'});
     });
     
-    // Simulated ipc event listener
-    // In a real app, this would be: ipcRenderer.on('assistant-response', (event, response) => {...})
-    function simulateAssistantResponse(response) {
+    tasksButton.addEventListener('click', async () => {
+      try {
+        const tasks = await ipcRenderer.invoke('get-tasks');
+        const appointments = await ipcRenderer.invoke('get-appointments');
+
+        let content = '### Your Tasks & Appointments\n\n';
+
+        if (appointments && appointments.length > 0) {
+          content += '#### Appointments\n';
+          appointments.forEach(apt => {
+            content += `- ${apt.date} ${apt.time || ''}: ${apt.description}\n`;
+          });
+          content += '\n';
+        }
+
+        if (tasks && tasks.length > 0) {
+          content += '#### Tasks\n';
+          tasks.forEach(task => {
+            content += `- [${task.completed ? 'x' : ' '}] ${task.description} ${task.dueDate ? '(Due: ' + task.dueDate + ')' : ''}\n`;
+          });
+        }
+
+        if ((!tasks || tasks.length === 0) && (!appointments || appointments.length === 0)) {
+          content += 'You have no pending tasks or appointments.';
+        }
+
+        addMessage({type: 'text', content: content});
+      } catch (error) {
+        console.error('Error fetching tasks:', error);
+        addMessage({type: 'error', content: 'Could not retrieve tasks.'});
+      }
+    });
+
+    // Handle assistant response
+    ipcRenderer.on('assistant-response', (event, response) => {
       removeTypingIndicator();
       addMessage(response);
-    }
+    });
+
+    // Handle voice commands (if triggered by voice)
+    ipcRenderer.on('voice-command', (event, command) => {
+      addMessage(command, true);
+      showTypingIndicator();
+    });
   </script>
 </body>
 </html>

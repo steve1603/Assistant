@@ -4,6 +4,7 @@
 const { app, BrowserWindow, ipcMain, Tray, Menu, globalShortcut, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const Store = require('electron-store');
 
 // Import managers
 const TaskManager = require('./taskManager');
@@ -18,12 +19,18 @@ const nlpManager = new NLPManager();
 const calendarManager = new CalendarManager();
 const notificationManager = new NotificationManager();
 const voiceManager = new VoiceManager();
+const store = new Store();
+
+// Initialize NLP manager with stored preferences
+if (nlpManager.updateUserPreferences) {
+  nlpManager.updateUserPreferences(store.store);
+}
 
 // Global variables
 let mainWindow;
 let tray;
-let isListening = false;
-const autoLaunch = { enabled: true };
+let isListening = store.get('voiceRecognition', false);
+const autoLaunch = { enabled: store.get('autoLaunch', true) };
 
 // Ensure the data directory exists
 const dataPath = path.join(__dirname, 'data');
@@ -163,6 +170,9 @@ function toggleVoiceRecognition() {
     });
   }
   
+  // Save state
+  store.set('voiceRecognition', isListening);
+
   // Update tray menu
   tray.setContextMenu(Menu.buildFromTemplate([
     { 
@@ -206,6 +216,9 @@ function toggleAutoLaunch() {
   // to set the application to start at login
   console.log('Auto launch toggled:', autoLaunch.enabled);
   
+  // Save state
+  store.set('autoLaunch', autoLaunch.enabled);
+
   // Update tray menu
   tray.setContextMenu(Menu.buildFromTemplate([
     { 
@@ -403,6 +416,34 @@ function parseTime(timeStr) {
 }
 
 // IPC handlers
+ipcMain.handle('get-settings', () => {
+  return store.store;
+});
+
+ipcMain.handle('save-settings', (event, settings) => {
+  store.store = settings;
+  if (nlpManager.updateUserPreferences) {
+    nlpManager.updateUserPreferences(settings);
+  }
+  return true;
+});
+
+ipcMain.handle('get-tasks', () => {
+  return taskManager.tasks;
+});
+
+ipcMain.handle('get-appointments', () => {
+  return taskManager.appointments;
+});
+
+ipcMain.on('minimize-window', () => {
+  if (mainWindow) mainWindow.minimize();
+});
+
+ipcMain.on('close-window', () => {
+  if (mainWindow) mainWindow.hide();
+});
+
 ipcMain.on('assistant-message', async (event, message) => {
   // Process user message and get assistant response
   const contextData = {

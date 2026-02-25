@@ -333,14 +333,50 @@
     });
     
     // Load current settings
-    function loadSettings() {
-      // In a real implementation, this would get data from ipcRenderer
-      // For this demonstration, we'll use default values
-      // ipcRenderer.send('get-settings');
+    async function loadSettings() {
+      try {
+        const settings = await ipcRenderer.invoke('get-settings');
+        if (!settings) return;
+
+        // Populate fields if settings exist
+        if (settings.personal) {
+          document.getElementById('user-name').value = settings.personal.userName || 'Sir';
+          document.getElementById('butler-voice').value = settings.personal.butlerVoice || 'default';
+        }
+
+        if (settings.workHours) {
+          document.getElementById('work-start').value = settings.workHours.start || '09:00';
+          document.getElementById('work-end').value = settings.workHours.end || '17:00';
+          document.getElementById('weekend-reminders').checked = settings.workHours.weekendReminders !== false;
+        }
+
+        if (settings.focusMode) {
+          document.getElementById('focus-mode-enabled').checked = settings.focusMode.enabled || false;
+          document.getElementById('focus-start').value = settings.focusMode.dndStart || '09:00';
+          document.getElementById('focus-end').value = settings.focusMode.dndEnd || '12:00';
+          document.getElementById('focus-duration').value = settings.focusMode.focusDuration || 45;
+          document.getElementById('break-duration').value = settings.focusMode.breakDuration || 15;
+        }
+
+        if (settings.notifications) {
+          document.getElementById('notifications-enabled').checked = settings.notifications.enabled !== false;
+          document.getElementById('notification-sound').checked = settings.notifications.sound !== false;
+          document.getElementById('task-notifications').checked = settings.notifications.tasks !== false;
+          document.getElementById('appointment-notifications').checked = settings.notifications.appointments !== false;
+          document.getElementById('focus-notifications').checked = settings.notifications.focusAlerts !== false;
+        }
+
+        if (settings.apiSettings) {
+          document.getElementById('openai-key').value = settings.apiSettings.openaiKey || '';
+          document.getElementById('google-calendar-enabled').checked = settings.apiSettings.googleCalendarEnabled || false;
+        }
+      } catch (error) {
+        console.error('Error loading settings:', error);
+      }
     }
     
     // Save settings
-    saveButton.addEventListener('click', () => {
+    saveButton.addEventListener('click', async () => {
       // Collect all settings from form
       const settings = {
         personal: {
@@ -372,16 +408,23 @@
         }
       };
       
-      // In a real implementation, this would send data to ipcRenderer
-      // ipcRenderer.send('save-settings', settings);
-      
-      // Show success message
-      successMessage.style.display = 'block';
-      setTimeout(() => {
-        successMessage.style.display = 'none';
-      }, 3000);
-      
-      console.log('Settings saved:', settings);
+      try {
+        await ipcRenderer.invoke('save-settings', settings);
+
+        // Show success message
+        successMessage.style.display = 'block';
+        setTimeout(() => {
+          successMessage.style.display = 'none';
+        }, 3000);
+
+        console.log('Settings saved:', settings);
+      } catch (error) {
+        console.error('Error saving settings:', error);
+        errorMessage.style.display = 'block';
+        setTimeout(() => {
+          errorMessage.style.display = 'none';
+        }, 3000);
+      }
     });
     
     // Cancel button - close window
