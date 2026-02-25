@@ -40,18 +40,7 @@ class NLPManager {
   
   // Load user preferences
   loadUserPreferences() {
-    const preferencesPath = path.join(__dirname, 'data', 'preferences.json');
-    
-    try {
-      if (fs.existsSync(preferencesPath)) {
-        const data = fs.readFileSync(preferencesPath, 'utf8');
-        return JSON.parse(data);
-      }
-    } catch (error) {
-      console.error('Error loading preferences:', error);
-    }
-    
-    // Default preferences
+    // Default preferences - actual preferences will be injected by the main process
     return {
       userName: 'Sir',
       workHours: {
@@ -166,15 +155,6 @@ class NLPManager {
   // Update user preferences
   updateUserPreferences(newPreferences) {
     this.userPreferences = { ...this.userPreferences, ...newPreferences };
-    
-    // Save to file
-    try {
-      const preferencesPath = path.join(__dirname, 'data', 'preferences.json');
-      fs.writeFileSync(preferencesPath, JSON.stringify(this.userPreferences, null, 2));
-    } catch (error) {
-      console.error('Error saving preferences:', error);
-    }
-    
     return this.userPreferences;
   }
 }
